@@ -2,6 +2,8 @@ namespace GroupTimer
 {
     using System;
     using System.IO;
+    using System.Runtime.Serialization;
+    using System.Runtime.Serialization.Json;
     using System.Collections.Generic;
     using System.Text;
     using System.Threading;
@@ -47,6 +49,18 @@ namespace GroupTimer
         }
 
         private const string Example = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo_test_only_123456";
+        [DataContract]
+        private sealed class Envelope
+        {
+            [DataMember(IsRequired = true)] public string msgtype { get; set; }
+            [DataMember(IsRequired = true)] public TextPayload text { get; set; }
+        }
+        [DataContract]
+        private sealed class TextPayload
+        {
+            [DataMember(IsRequired = true)] public string content { get; set; }
+        }
+
         private sealed class Fake : ITransport
         {
             internal string Response = "{\"errcode\":0}";
@@ -252,8 +266,14 @@ namespace GroupTimer
                 });
                 test("JSON 转义换行、引号与反斜杠", delegate
                 {
-                    string encoded = Encoding.UTF8.GetString(Webhook.Body("a\nb\"c\\d"));
-                    Check(encoded.Contains("a\\nb\\\"c\\\\d") && encoded.Contains("\"msgtype\":\"text\""));
+                    // .NET Framework and modern .NET can encode the same control character differently.
+                    const string sample = "a\nb\"c\\d\t中文 😀";
+                    using (var encoded = new MemoryStream(Webhook.Body(sample)))
+                    {
+                        var reader = new DataContractJsonSerializer(typeof(Envelope));
+                        var decoded = (Envelope)reader.ReadObject(encoded);
+                        Check(decoded.msgtype == "text" && decoded.text.content == sample);
+                    }
                 });
                 var fake = new Fake();
                 var robot = new Webhook(Example);
