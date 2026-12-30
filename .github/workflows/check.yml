@@ -1,0 +1,42 @@
+name: Test and package
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python build.py
+      - name: PowerShell 7 offline tests
+        shell: pwsh
+        run: ./package/WeChatTimer/WeChatTimer.ps1 -SelfTest
+      - name: Windows PowerShell 5.1 offline tests
+        shell: powershell
+        run: .\package\WeChatTimer\WeChatTimer.ps1 -SelfTest
+      - name: Compile desktop assembly and test DPAPI with synthetic data
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -File .\package\WeChatTimer\WeChatTimer.ps1 -StorageTest
+      - name: Check reproducibility
+        shell: pwsh
+        run: |
+          $first = (Get-FileHash package/*.zip).Hash
+          python build.py
+          if ($LASTEXITCODE -ne 0 -or $first -ne (Get-FileHash package/*.zip).Hash) {
+            throw 'Archive mismatch'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows
+          path: |
+            package/*.zip
+            package/SHA256SUMS.txt
+          if-no-files-found: error

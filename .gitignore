@@ -1,0 +1,14 @@
+/package/
+/build/
+/dist/
+*.log
+*.once
+*.tmp
+*.dll
+*.exe
+*.zip
+plan.xml
+.env*
+__pycache__/
+.vscode/
+.idea/
